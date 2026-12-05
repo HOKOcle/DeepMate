@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  原生主题色占位资源：只用于 Android 容器自身（启动主题、系统栏、通知小图标），
+  不参与 Web 层配色。后续换品牌色只改这里，不要在 Java / XML 里写死颜色。
+  Web 层配色仍由 src/app/theme.css 的 CSS 变量决定（规格 §11.0）。
+-->
+<resources>
+    <color name="colorPrimary">#2F6F5E</color>
+    <color name="colorPrimaryDark">#1E4A3E</color>
+    <color name="colorAccent">#D9A54A</color>
+    <color name="appWindowBackground">#FFFFFF</color>
+    <color name="splashBackground">#FFFFFF</color>
+</resources>

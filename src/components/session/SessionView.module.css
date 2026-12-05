@@ -1,0 +1,105 @@
+.view {
+  /* 页面级横向栅格：与空白页（Welcome）完全一致。移动端左右 16px；桌面端 24px（见下方媒体查询） */
+  --chat-gutter: 16px;
+  /* 内容列最大宽：移动端占满（none）；桌面端 = 空白页 720px 页面宽 - 2×24px 内边距 = 672px */
+  --chat-column-max-width: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 桌面标题栏：高度与空白页顶栏一致（顶部留白 8px + 44px 按钮高度 = 52px） */
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 8px 24px 0;
+  background: var(--dsw-alias-bg-base);
+}
+
+.title {
+  max-width: 480px;
+  padding: 8px 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--dsw-font-s-strong-14);
+  color: var(--dsw-alias-label-primary);
+}
+
+.withCollapsedSider {
+  margin-left: 113px;
+}
+
+/*
+ * 移动端顶栏：尺寸与空白页 Welcome 的 .topBar 完全相同
+ * （padding 2px 13px 0 + 44px 的 xl IconButton = 46px 高，左右 13px），
+ * 不再使用 MobileHeader 的 60px / 12px 10px 4px，避免出现比空白页多出来的高度与内边距。
+ */
+.mobileHeader {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 46px;
+  padding: 2px 13px 0;
+}
+
+.mobileTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--dsw-font-s-strong-14);
+  color: var(--dsw-alias-label-primary);
+}
+
+/*
+ * 输入卡容器：宽度与消息列共用 --chat-gutter / --chat-column-max-width，保证左右边缘严格对齐。
+ * 底部留白与空白页 composerArea 一致：移动端 6px、桌面端 16px（桌面见下方 padding-bottom 覆盖），
+ * 这样切换空白页 ↔ 聊天页时输入卡距底部距离不变。
+ */
+.inputContainer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--chat-gutter));
+  max-width: var(--chat-column-max-width);
+  margin: auto auto 0;
+  padding-bottom: 16px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 30%,
+    var(--dsw-alias-bg-base) 30%,
+    var(--dsw-alias-bg-base) 100%
+  );
+}
+
+@media (min-width: 768px) {
+  .view {
+    /* 桌面：左右各 24px，内容列 720px - 2×24px = 672px */
+    --chat-gutter: 24px;
+    --chat-column-max-width: 672px;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .inputContainer {
+    position: relative;
+    bottom: auto;
+    flex-shrink: 0;
+    margin: 0 auto;
+    /* 与空白页 composerArea 的 padding-bottom 6px 一致；safe-area 已由 App frame 统一扣除，不再重复避让 */
+    padding-bottom: 6px;
+  }
+}

@@ -1,0 +1,96 @@
+.container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* ---------- 顶栏：左汉堡（移动端）+ 右新建对话，两枚 44px 按钮贴顶 ---------- */
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  /* App frame 已统一扣掉 safe-top，页面内只留 2px 视觉留白，按钮紧贴状态栏下沿 */
+  padding: 2px 13px 0;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.headerButton {
+  flex-shrink: 0;
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ---------- 中部完全留空，输入卡贴底 ---------- */
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* 距底部安全区 6px（安全区已由 App frame 扣除，这里不再重复避让），左右 16px */
+.composerArea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: auto;
+  padding: 0 16px 6px;
+}
+
+.inputCard {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 24px;
+  /* 浅色用中性浅灰卡片，深色用 layer-2 深色卡片 */
+  background-color: var(--dsw-static-neutral-bluish-60);
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  [data-ds-dark-theme] & {
+    background-color: var(--dsw-alias-bg-layer-2);
+  }
+}
+
+/* 首页把卡片造型交给外层容器，ChatInput 本身只当内容（聊天页仍用它自带的卡片） */
+.inputCard > div {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .topBar {
+    padding: 8px 20px 0;
+  }
+
+  .composerArea {
+    padding: 0 24px 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .body {
+    max-width: none;
+  }
+}

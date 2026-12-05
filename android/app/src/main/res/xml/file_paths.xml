@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 相机临时照片、导出临时文件：cache 目录 -->
+    <cache-path
+        name="app_cache"
+        path="." />
+    <!-- 应用私有文件目录（导出包 / 用户数据路径） -->
+    <files-path
+        name="app_files"
+        path="." />
+    <external-files-path
+        name="app_external_files"
+        path="." />
+    <external-cache-path
+        name="app_external_cache"
+        path="." />
+</paths>

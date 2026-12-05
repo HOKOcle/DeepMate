@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+.pnpm-store/
+.cache/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+tmp/
+
+# Android 构建产物与 cap sync 拷贝的 Web 资源（由 pnpm build + cap sync 重新生成）
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+android/.idea/
+android/app/release/
+android/app/debug/
+
+# 发布前新增：签名 / 构建产物 / 本地预览素材
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+local.properties
+.vscode/
+/promo/
+/tools/shots/
+tools/repo-audit.ps1
+
+# 自测/冒烟生成产物
+tools/selftest-result.json
+tools/smoke.png

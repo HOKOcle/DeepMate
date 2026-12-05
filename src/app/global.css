@@ -1,0 +1,179 @@
+:root {
+  --message-list-max-width: 840px;
+  --message-list-padding-horizontal: 44px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --message-list-max-width: 712px;
+    --message-list-padding-horizontal: 36px;
+  }
+}
+
+body {
+  overflow: hidden;
+  margin: 0;
+  word-break: break-word;
+  font-family: var(--dsw-font-family);
+  font-size: var(--ds-font-size-m);
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-bg-base);
+  -webkit-text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --scroll-color: rgba(0, 0, 0, 0.08);
+  --scroll-color-hover: rgba(0, 0, 0, 0.15);
+}
+
+body.dark {
+  color-scheme: dark;
+}
+
+body[data-ds-dark-theme] {
+  --scroll-color: rgba(255, 255, 255, 0.15);
+  --scroll-color-hover: rgba(255, 255, 255, 0.24);
+}
+
+body.change-theme *,
+body.change-theme *::before,
+body.change-theme *::after {
+  transition: none !important;
+}
+
+@media not all and (min-width: 768px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+}
+
+/* ---------- 规格 §11.0.1 / 本轮要求三：按下水波纹（由 src/app/ripple.ts 驱动） ---------- */
+
+:root {
+  /* 顶部/底部系统实际高度：内容避让状态栏与手势条（设计决策） */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  /* 抽屉宽度：主内容按它「被挤开」，与侧边栏实际宽度保持一致 */
+  --drawer-width: min(86vw, 340px);
+  /* 浅色主题：从按点向外扩散的暗色水波（径向渐变，像波形而不是整块变灰） */
+  --ds-ripple-color: rgba(38, 49, 72, 0.2);
+  /* 长按保持的按压态（低透明度覆盖层） */
+  --ds-press-color: rgba(38, 49, 72, 0.07);
+}
+
+body[data-ds-dark-theme] {
+  --ds-ripple-color: rgba(255, 255, 255, 0.26);
+  --ds-press-color: rgba(255, 255, 255, 0.08);
+}
+
+button,
+a,
+[role='button'],
+[role='tab'],
+[role='switch'],
+[role='menuitem'],
+[role='option'],
+[data-ripple] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 视图层容器隔离：水波纹/按压层与内容分层绘制 */
+.ds-ripple-host {
+  isolation: isolate;
+}
+
+/* 长按按压态：按住期间一直保持，松手后淡出 */
+.ds-press {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--ds-press-color);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms ease-out;
+  z-index: 0;
+}
+
+.ds-press[data-active='true'] {
+  opacity: 1;
+}
+
+.ds-press[data-releasing='true'] {
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+
+.ds-ripple {
+  position: absolute;
+  border-radius: 50%;
+  /* 径向渐变：中心浓、边缘透明，扩散时是一圈波而不是整块变灰 */
+  background: radial-gradient(
+    circle at center,
+    var(--ds-ripple-color) 0%,
+    var(--ds-ripple-color) 45%,
+    transparent 78%
+  );
+  pointer-events: none;
+  transform: scale(0.02);
+  opacity: 0;
+  /* 缓慢扩散 + 逐渐淡出：约 310ms 扩散到满、再淡出到 480ms，比上一版更慢更柔 */
+  animation: ds-ripple-wave 480ms cubic-bezier(0.15, 0.6, 0.25, 1) forwards;
+  z-index: 0;
+}
+
+/* 减少动画：不缩放，只做颜色渐隐 */
+.ds-ripple[data-reduced='true'] {
+  transform: none;
+  background: var(--ds-ripple-color);
+  animation: ds-ripple-fade 180ms linear forwards;
+}
+
+@keyframes ds-ripple-wave {
+  0% {
+    transform: scale(0.02);
+    opacity: 0.55;
+  }
+  65% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  100% {
+    transform: scale(1.03);
+    opacity: 0;
+  }
+}
+
+@keyframes ds-ripple-fade {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-ripple {
+    animation-duration: 120ms;
+  }
+}
+
+/* ---------- 规格 §11.8：减少动效（设置开关或系统偏好） ---------- */
+
+html.ds-reduced-motion *,
+html.ds-reduced-motion *::before,
+html.ds-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

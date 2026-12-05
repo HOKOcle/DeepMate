@@ -1,0 +1,64 @@
+.container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.scroll {
+  display: contents;
+}
+
+@media not all and (min-width: 768px) {
+  .container {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-color: var(--scroll-color) transparent;
+  }
+}
+
+/*
+ * 消息列与输入卡共用同一组页面级变量（由 SessionView 定义）：
+ * 移动端左右各 16px、桌面端左右各 24px；桌面内容列最大 672px（= 空白页 720px - 2×24px）。
+ * 只改页面级列宽，消息气泡自身的内边距与最大宽度逻辑不变。
+ */
+.column {
+  width: calc(100% - 2 * var(--chat-gutter, 16px));
+  max-width: var(--chat-column-max-width, none);
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+.row {
+  position: relative;
+  touch-action: manipulation;
+}
+
+/* 相邻消息间隔超过 10 分钟时显示（规格 §11.3），格式 YYYY-MM-DD HH:MM */
+.timestamp {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-caption);
+  user-select: none;
+}
+
+/* 虚拟滚动窗口外的消息用占位块撑出完整高度，保证 scrollHeight 反映真实列表长度 */
+.spacer {
+  width: 100%;
+}

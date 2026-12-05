@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DeepMate</string>
+    <string name="title_activity_main">DeepMate</string>
+    <string name="notification_channel_proactive">主动消息</string>
+    <string name="notification_channel_proactive_desc">角色主动开口时的提醒；同时只保留最新一条</string>
+    <!-- 系统锁屏身份验证（进入 API 设置页时拉起，设计决策 2026-12-05） -->
+    <string name="device_auth_title">验证身份</string>
+    <string name="device_auth_subtitle">验证后查看或修改 API Key（使用系统锁屏密码 / 图案 / 指纹）</string>
+    <string name="package_name">com.deepmate.app</string>
+    <string name="custom_url_scheme">com.deepmate.app</string>
+</resources>

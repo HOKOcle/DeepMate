@@ -1,0 +1,110 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def androidxBiometricVersion = rootProject.ext.androidxBiometricVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// ---------------------------------------------------------------------------
+// release 签名：从 android/keystore.properties 读取（该文件已被 android/.gitignore
+// 忽略）。keystore 绝对路径与密码都只放在这个本地文件里，本 build.gradle 不写明文。
+// debug 与 release 都绑定同一个 release keystore，避免覆盖安装 / 升级时因签名不一致
+// 报 INSTALL_FAILED_UPDATE_INCOMPATIBLE。
+// 文件缺失时给出明确告警并回退到 AGP 默认行为（debug 仍用自动生成的 debug keystore），
+// 此时 assembleRelease 产物为未签名 APK。
+// ---------------------------------------------------------------------------
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+} else {
+    logger.warn('未找到 android/keystore.properties：release 签名未配置，assembleRelease 将产出未签名 APK。')
+}
+
+android {
+    namespace = "com.deepmate.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile file(keystoreProperties.getProperty('storeFile'))
+                storePassword keystoreProperties.getProperty('storePassword')
+                keyAlias keystoreProperties.getProperty('keyAlias')
+                keyPassword keystoreProperties.getProperty('keyPassword')
+            }
+        }
+    }
+    defaultConfig {
+        applicationId "com.deepmate.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 2
+        versionName "1.0.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    buildTypes {
+        debug {
+            // 用户要求：debug 也用 release keystore，保证覆盖安装签名一致
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+        release {
+            // 用户要求：release 用 release keystore（正式发布签名）
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+            // 保留 Capacitor / 插件反射入口：capacitor-android 自带 consumer proguard 规则，
+            // 本工程 app 侧另有 proguard-rules.pro 的补充 keep 规则。
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    lint {
+        // 本地无 Android SDK，无法执行 lint 校验；发布构建时可在 Android Studio 里单独跑。
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // 系统身份验证（BiometricPrompt / DEVICE_CREDENTIAL）：只在 API 30+ 用于「进入 API 设置页」的门禁
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
