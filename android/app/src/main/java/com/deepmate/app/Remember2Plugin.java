@@ -15,7 +15,6 @@ import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
-import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
@@ -266,11 +265,6 @@ public class Remember2Plugin extends Plugin {
         } catch (RuntimeException error) {
             Log.w(TAG, "打开存储目录失败", error);
         }
-        if (!opened) {
-            // 最后的兜底保持原有行为：打开应用详情，用户可手动去「存储」里查看
-            opened = openAppDetailsSettings();
-            mode = opened ? "app-details" : "none";
-        }
         JSObject result = new JSObject();
         result.put("opened", opened);
         result.put("mode", mode);
@@ -293,19 +287,6 @@ public class Remember2Plugin extends Plugin {
 
     private static boolean isExternalStorage(File dir) {
         return dir.getAbsolutePath().startsWith("/storage/");
-    }
-
-    private boolean openAppDetailsSettings() {
-        try {
-            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + getContext().getPackageName()));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-            return true;
-        } catch (RuntimeException error) {
-            Log.e(TAG, "打开应用详情设置失败", error);
-            return false;
-        }
     }
 
     private static File storageDir(Context context) {
