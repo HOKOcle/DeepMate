@@ -17,9 +17,11 @@ import { legacyMemoryUsageToday } from '../../services/memory/usage.js'
 import { loadRoles, updateRole, useRoles } from '../../services/roles/roles.js'
 import {
   setAutoMemoryGlobal,
+  setMemorySharedAcrossChats,
   setSkipMemoryThisRound,
   useSettings,
 } from '../../services/settings.js'
+import { useChatStore } from '../../services/chat/store.js'
 import { Button } from '../base/Button.js'
 import {
   SettingCell,
@@ -41,6 +43,8 @@ type DayCost = { requests: number; cost: number }
 export const MemorySettingsPage = ({ onBack }: { onBack: () => void }) => {
   const t = useTranslate()
   const autoMemoryGlobal = useSettings((state) => state.autoMemoryGlobal)
+  const memoryShared = useSettings((state) => state.memorySharedAcrossChats)
+  const activeChatId = useChatStore((state) => state.activeId)
   const skipThisRound = useSettings((state) => state.skipMemoryThisRound)
   const roles = useRoles((state) => state.roles)
   const rolesReady = useRoles((state) => state.ready)
@@ -108,7 +112,13 @@ export const MemorySettingsPage = ({ onBack }: { onBack: () => void }) => {
         const empty = Object.fromEntries(
           CARD_TYPES.map((type) => [type, { total: 0, enabled: 0 }])
         ) as Record<CardType, { total: number; enabled: number }>
-        for (const card of file?.cards ?? []) {
+        const saved = file?.cards ?? []
+        const visible = memoryShared
+          ? saved
+          : saved.filter(
+              (card) => !card.sourceChatId || card.sourceChatId === activeChatId
+            )
+        for (const card of visible) {
           const bucket = empty[card.type]
           if (!bucket) {
             continue
@@ -129,7 +139,7 @@ export const MemorySettingsPage = ({ onBack }: { onBack: () => void }) => {
     return () => {
       cancelled = true
     }
-  }, [role])
+  }, [role, memoryShared, activeChatId])
 
   const costText = costFailed
     ? t('stMemoryTodayCostUnknown')
@@ -157,6 +167,26 @@ export const MemorySettingsPage = ({ onBack }: { onBack: () => void }) => {
             />
           }
         />
+      </SettingsGroup>
+
+      <SettingsGroup label={t('stGroupMemoryShared')}>
+        <SettingCell
+          icon={<IconLayers20 />}
+          label={t('stMemoryShared')}
+          description={t('stMemorySharedDesc')}
+          action={
+            <ToggleSwitch
+              checked={memoryShared}
+              label={t('stMemoryShared')}
+              onChange={setMemorySharedAcrossChats}
+            />
+          }
+        />
+        <div className={styles.groupBlock}>
+          <div className={styles.rowDesc}>
+            {memoryShared ? t('stMemorySharedOn') : t('stMemorySharedOff')}
+          </div>
+        </div>
       </SettingsGroup>
 
       <SettingsGroup label={t('stMemoryPerRole')}>

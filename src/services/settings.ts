@@ -27,6 +27,8 @@ type Settings = {
   fontSize: number
   /** 自动记忆总开关；按角色的开关在 role.autoMemory */
   autoMemoryGlobal: boolean
+  /** 会话记忆互通：默认开；关闭后每个会话只看自己提取的卡 */
+  memorySharedAcrossChats: boolean
   /** 本轮不提取：只对下一轮生效（规格 §16） */
   skipMemoryThisRound: boolean
   /** 用户手动改卡的代数；提取开始与结束不一致时丢弃结果（规格 §6.2） */
@@ -46,6 +48,7 @@ const KEYS = {
   siderCollapsed: 'chat-demo:sider-collapsed',
   fontSize: 'remember2:font-size',
   autoMemoryGlobal: 'remember2:auto-memory',
+  memorySharedAcrossChats: 'remember2:memory-shared',
   lowMotion: 'remember2:low-motion',
   lastChatId: 'remember2:last-chat',
 } as const
@@ -123,6 +126,7 @@ export const useSettings = create<Settings>(() => ({
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   fontSize: initialFontSize(),
   autoMemoryGlobal: read(KEYS.autoMemoryGlobal) !== 'false',
+  memorySharedAcrossChats: read(KEYS.memorySharedAcrossChats) !== 'false',
   skipMemoryThisRound: false,
   memoryRevision: 0,
   lowMotion: read(KEYS.lowMotion) === 'true',
@@ -137,6 +141,7 @@ type SettingsFile = {
   fontSize: number
   locale: Locale
   autoMemoryGlobal: boolean
+  memorySharedAcrossChats: boolean
   lowMotion: boolean
   thinking: boolean
   search: boolean
@@ -153,6 +158,7 @@ const toFile = (state: Settings): SettingsFile => ({
   fontSize: state.fontSize,
   locale: state.locale,
   autoMemoryGlobal: state.autoMemoryGlobal,
+  memorySharedAcrossChats: state.memorySharedAcrossChats,
   lowMotion: state.lowMotion,
   thinking: state.thinking,
   search: state.search,
@@ -189,6 +195,7 @@ export const initSettingsFile = async (): Promise<void> => {
         fontSize: typeof file.fontSize === 'number' ? file.fontSize : 14,
         locale: file.locale === 'en-US' ? 'en-US' : 'zh-CN',
         autoMemoryGlobal: file.autoMemoryGlobal !== false,
+        memorySharedAcrossChats: file.memorySharedAcrossChats !== false,
         lowMotion: file.lowMotion === true,
         thinking: file.thinking === true,
         search: file.search === true,
@@ -222,6 +229,7 @@ const syncMirror = () => {
   write(KEYS.siderCollapsed, String(state.siderCollapsed))
   write(KEYS.fontSize, String(state.fontSize))
   write(KEYS.autoMemoryGlobal, String(state.autoMemoryGlobal))
+  write(KEYS.memorySharedAcrossChats, String(state.memorySharedAcrossChats))
   write(KEYS.lowMotion, String(state.lowMotion))
   write(KEYS.location, state.location ? JSON.stringify(state.location) : null)
 }
@@ -255,6 +263,10 @@ export const setFontSize = (fontSize: number) =>
   update({ fontSize: Math.min(24, Math.max(14, Math.round(fontSize))) })
 
 export const setAutoMemoryGlobal = (autoMemoryGlobal: boolean) => update({ autoMemoryGlobal })
+
+/** 会话记忆互通开关：false = 每个会话独立记忆 */
+export const setMemorySharedAcrossChats = (memorySharedAcrossChats: boolean) =>
+  update({ memorySharedAcrossChats })
 
 export const setLowMotion = (lowMotion: boolean) => update({ lowMotion })
 

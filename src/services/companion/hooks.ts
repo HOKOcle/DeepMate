@@ -138,6 +138,7 @@ export const onTurnFinished = (input: TurnFinishedInput): void => {
           question: trimmed,
           evidenceSource: trimmed,
           sourceMsgId: question.id,
+          sourceChatId: session.id,
           cardsRevision: settings.memoryRevision,
           signal: controller.signal,
         })

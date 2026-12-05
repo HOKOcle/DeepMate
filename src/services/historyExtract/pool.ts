@@ -386,6 +386,7 @@ const mergeCards = async (
       evidence: item.evidence,
       ctx: item.ctx,
       sourceMsgId: matched?.id ?? null,
+      sourceChatId: null,
       weight: 0.6,
       supersededBy: null,
       keep: false,

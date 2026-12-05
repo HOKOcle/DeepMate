@@ -80,6 +80,8 @@ export type MemoryCard = {
   /** 当时可观察的样子，只记看到的，可空 */
   ctx: string
   sourceMsgId: string | null
+  /** 卡片从哪个会话提取；null = 旧数据/手动卡，视为公共卡 */
+  sourceChatId: string | null
   weight: number
   /** 被哪张新卡取代；非 null 时读取跳过 */
   supersededBy: string | null

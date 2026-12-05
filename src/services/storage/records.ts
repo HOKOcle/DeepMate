@@ -54,6 +54,7 @@ const upgrades: Record<RecordKind, Record<number, Upgrade>> = {
           evidence: asString(card.evidence),
           ctx: asString(card.ctx),
           sourceMsgId: typeof card.sourceMsgId === 'string' ? card.sourceMsgId : null,
+          sourceChatId: typeof card.sourceChatId === 'string' ? card.sourceChatId : null,
           weight: asNumber(card.weight, 0.6),
           supersededBy: typeof card.supersededBy === 'string' ? card.supersededBy : null,
           keep: asBool(card.keep),

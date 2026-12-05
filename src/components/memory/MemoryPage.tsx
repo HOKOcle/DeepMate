@@ -28,7 +28,8 @@ import {
   updateCard,
   useCards,
 } from '../../services/memory/cards.js'
-import { bumpMemoryRevision } from '../../services/settings.js'
+import { bumpMemoryRevision, useSettings } from '../../services/settings.js'
+import { useChatStore } from '../../services/chat/store.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconChevronDownOutline14, IconChevronRightOutline14, NewChatIcon } from '../base/icons.js'
@@ -147,6 +148,8 @@ export const MemoryPage = () => {
   const roleId = role?.id ?? null
   const cards = useCards((state) => (state.roleId === roleId ? state.cards : EMPTY_CARDS))
   const ready = useCards((state) => state.roleId === roleId && state.ready)
+  const activeChatId = useChatStore((state) => state.activeId)
+  const memoryShared = useSettings((state) => state.memorySharedAcrossChats)
   const [editor, setEditor] = useState<{ card: MemoryCard | null } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<MemoryCard | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -182,7 +185,16 @@ export const MemoryPage = () => {
     }
   }, [roleId])
 
-  const { sections, inactive } = useMemo(() => groupCards(cards), [cards])
+  const visibleCards = useMemo(
+    () =>
+      memoryShared
+        ? cards
+        : cards.filter(
+            (card) => card.sourceChatId === null || card.sourceChatId === activeChatId
+          ),
+    [cards, memoryShared, activeChatId]
+  )
+  const { sections, inactive } = useMemo(() => groupCards(visibleCards), [visibleCards])
 
   const clearPress = useCallback(() => {
     if (pressTimer.current !== null) {
@@ -280,7 +292,7 @@ export const MemoryPage = () => {
     }
   }, [roleId])
 
-  const showEmpty = ready && cards.length === 0
+  const showEmpty = ready && visibleCards.length === 0
 
   return (
     <div className={styles.page}>

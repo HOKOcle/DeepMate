@@ -199,7 +199,13 @@ export const buildCompanionPrompt = async (
       .filter((message): message is UserMessage => message.role === 'user')
       .slice(-3)
       .map((message) => message.content)
-    const memory = await retrieveMemory(role, question.content.trim(), historyLines, signal).catch(
+    const memory = await retrieveMemory(
+      role,
+      question.content.trim(),
+      historyLines,
+      session.id,
+      signal
+    ).catch(
       () => ({ cards: [] as MemoryCard[], judged: false })
     )
 

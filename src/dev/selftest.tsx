@@ -111,6 +111,7 @@ const makeCard = (index: number): MemoryCard => ({
   evidence: '',
   ctx: '',
   sourceMsgId: null,
+  sourceChatId: null,
   weight: 0.6,
   supersededBy: null,
   keep: false,

@@ -150,7 +150,12 @@ const normalizeTags = (tags: string[]): string[] => {
 /** 只读卡片文件，不改变内存状态：后台任务（提取、归档）用它避免把界面切到别的角色 */
 export const readCards = async (roleId: string): Promise<MemoryCard[]> => {
   const file = await readVersioned<CardsFile>(cardsPath(roleId), 'cards')
-  return (file?.cards ?? []).map((card) => ({ ...card, roleId }))
+  // 旧数据没有 sourceChatId：视为公共卡，两种模式下都能读到
+  return (file?.cards ?? []).map((card) => ({
+    ...card,
+    roleId,
+    sourceChatId: typeof card.sourceChatId === 'string' ? card.sourceChatId : null,
+  }))
 }
 
 export const loadCards = async (roleId: string): Promise<MemoryCard[]> => {
@@ -206,6 +211,7 @@ export const createCard = async (
     evidence?: string
     ctx?: string
     sourceMsgId?: string | null
+    sourceChatId?: string | null
     weight?: number
     keep?: boolean
     unverified?: boolean
@@ -221,6 +227,7 @@ export const createCard = async (
     evidence: input.evidence ?? '',
     ctx: input.ctx ?? '',
     sourceMsgId: input.sourceMsgId ?? null,
+    sourceChatId: input.sourceChatId ?? null,
     weight: roundWeight(input.weight ?? INITIAL_WEIGHT),
     supersededBy: null,
     keep: input.keep ?? false,

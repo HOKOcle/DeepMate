@@ -75,6 +75,8 @@ export type ExtractInput = {
   /** 用于 evidence 逐字校验的输入全文 */
   evidenceSource: string
   sourceMsgId: string
+  /** 本轮所属会话；写进卡片的 sourceChatId，用于按会话隔离记忆 */
+  sourceChatId: string
   /** 用户在本轮开始后手动改卡的次数，变化则丢弃结果 */
   cardsRevision: number
   signal: AbortSignal
@@ -330,6 +332,7 @@ const toMemoryCard = (roleId: string, input: ExtractInput, card: ValidatedCard):
   evidence: card.evidence,
   ctx: card.ctx,
   sourceMsgId: input.sourceMsgId,
+  sourceChatId: input.sourceChatId,
   weight: card.verified ? INITIAL_WEIGHT : UNVERIFIED_WEIGHT,
   supersededBy: null,
   keep: false,
