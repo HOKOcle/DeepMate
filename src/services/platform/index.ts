@@ -47,6 +47,12 @@ export const NATIVE_METHODS = [
   'loadApiKeyUnencrypted',
   'clearApiKeyUnencrypted',
   'setSystemBarsTheme',
+  'vfsList',
+  'vfsRead',
+  'vfsWrite',
+  'vfsDelete',
+  'vfsStat',
+  'migrateLegacyStorage',
   'consumePendingChatId',
   'getPlatformInfo',
 ] as const

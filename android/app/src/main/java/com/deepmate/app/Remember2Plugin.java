@@ -21,6 +21,7 @@ import android.webkit.MimeTypeMap;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
 import androidx.fragment.app.FragmentActivity;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -33,9 +34,12 @@ import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.GeneralSecurityException;
 import java.util.Locale;
 import javax.crypto.BadPaddingException;
@@ -230,6 +234,17 @@ public class Remember2Plugin extends Plugin {
     @PluginMethod
     public void openStorageFolder(PluginCall call) {
         File dir = storageDir(getContext());
+        String kind = call.getString("kind", "");
+        if ("export".equals(kind) || "exports".equals(kind)) {
+            dir = new File(dir, "exports");
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+        } else if ("roles".equals(kind) || "cards".equals(kind) || "state".equals(kind)) {
+            dir = new File(dir, "roles");
+        } else if ("chats".equals(kind) || "summaries".equals(kind)) {
+            dir = new File(dir, "chats");
+        }
         String authority = getContext().getPackageName() + ".fileprovider";
         String packageName = getContext().getPackageName();
         boolean opened = false;
@@ -287,6 +302,250 @@ public class Remember2Plugin extends Plugin {
 
     private static boolean isExternalStorage(File dir) {
         return dir.getAbsolutePath().startsWith("/storage/");
+    }
+
+
+    /* ================= 文件系统桥（外部私有目录 /storage/emulated/0/Android/data/<pkg>/files/DeepMate） ================= */
+
+    /** 列出目录；path 相对存储根。 */
+    @PluginMethod
+    public void vfsList(PluginCall call) {
+        execute(() -> {
+            try {
+                File dir = resolveVfs(call.getString("path", ""));
+                JSObject result = new JSObject();
+                JSArray entries = new JSArray();
+                File[] children = dir.listFiles();
+                if (children != null) {
+                    for (File child : children) {
+                        JSObject item = new JSObject();
+                        item.put("name", child.getName());
+                        item.put("kind", child.isDirectory() ? "directory" : "file");
+                        entries.put(item);
+                    }
+                }
+                result.put("entries", entries);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("vfsList 失败：" + error.getMessage(), "VFS_ERROR", error);
+            }
+        });
+    }
+
+    /** 读取文件：binary=true 返回 base64，否则返回 UTF-8 文本。 */
+    @PluginMethod
+    public void vfsRead(PluginCall call) {
+        execute(() -> {
+            try {
+                String path = call.getString("path", "");
+                File file = resolveVfs(path);
+                JSObject result = new JSObject();
+                if (!file.isFile()) {
+                    result.put("exists", false);
+                    call.resolve(result);
+                    return;
+                }
+                byte[] bytes = Files.readAllBytes(file.toPath());
+                result.put("exists", true);
+                result.put("size", bytes.length);
+                if (call.getBoolean("binary", false)) {
+                    result.put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP));
+                } else {
+                    result.put("text", new String(bytes, StandardCharsets.UTF_8));
+                }
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("vfsRead 失败：" + error.getMessage(), "VFS_ERROR", error);
+            }
+        });
+    }
+
+    /** 写文件：text 或 base64 二选一；append=true 追加。自动创建父目录。 */
+    @PluginMethod
+    public void vfsWrite(PluginCall call) {
+        execute(() -> {
+            try {
+                String path = call.getString("path", "");
+                File file = resolveVfs(path);
+                File parent = file.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    throw new IOException("无法创建目录：" + parent.getAbsolutePath());
+                }
+                String text = call.getString("text", null);
+                String base64 = call.getString("base64", null);
+                byte[] bytes;
+                if (base64 != null) {
+                    bytes = Base64.decode(base64, Base64.NO_WRAP);
+                } else if (text != null) {
+                    bytes = text.getBytes(StandardCharsets.UTF_8);
+                } else {
+                    bytes = new byte[0];
+                }
+                boolean append = call.getBoolean("append", false);
+                try (OutputStream output = new FileOutputStream(file, append)) {
+                    output.write(bytes);
+                }
+                JSObject result = new JSObject();
+                result.put("ok", true);
+                result.put("size", file.length());
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("vfsWrite 失败：" + error.getMessage(), "VFS_ERROR", error);
+            }
+        });
+    }
+
+    /** 删除文件或目录（递归）。 */
+    @PluginMethod
+    public void vfsDelete(PluginCall call) {
+        execute(() -> {
+            try {
+                File target = resolveVfs(call.getString("path", ""));
+                deleteRecursively(target);
+                JSObject result = new JSObject();
+                result.put("ok", true);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("vfsDelete 失败：" + error.getMessage(), "VFS_ERROR", error);
+            }
+        });
+    }
+
+    /** 查询路径是否存在 / 大小 / 类型。 */
+    @PluginMethod
+    public void vfsStat(PluginCall call) {
+        execute(() -> {
+            try {
+                File target = resolveVfs(call.getString("path", ""));
+                JSObject result = new JSObject();
+                result.put("exists", target.exists());
+                result.put("kind", target.isDirectory() ? "directory" : target.isFile() ? "file" : "none");
+                result.put("size", target.isFile() ? target.length() : 0);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("vfsStat 失败：" + error.getMessage(), "VFS_ERROR", error);
+            }
+        });
+    }
+
+    /** 一次性迁移：旧内部目录 files/DeepMate → 外部私有目录。仅当新目录为空时搬，校验字节数后删旧目录。 */
+    @PluginMethod
+    public void migrateLegacyStorage(PluginCall call) {
+        execute(() -> {
+            JSObject result = new JSObject();
+            File oldDir = new File(getContext().getFilesDir(), "DeepMate");
+            File newDir = storageDir(getContext());
+            result.put("oldPath", oldDir.getAbsolutePath());
+            result.put("newPath", newDir.getAbsolutePath());
+            if (!oldDir.isDirectory() || oldDir.getAbsolutePath().equals(newDir.getAbsolutePath())) {
+                result.put("migrated", false);
+                result.put("reason", "old-missing");
+                call.resolve(result);
+                return;
+            }
+            File[] existing = newDir.listFiles();
+            if (existing != null && existing.length > 0) {
+                result.put("migrated", false);
+                result.put("reason", "new-not-empty");
+                call.resolve(result);
+                return;
+            }
+            try {
+                long[] stats = new long[2];
+                copyDirectoryContents(oldDir, newDir, stats);
+                long newBytes = countBytes(newDir);
+                if (newBytes < stats[1]) {
+                    throw new IOException("迁移校验失败：旧 " + stats[1] + " 字节，新 " + newBytes + " 字节");
+                }
+                deleteRecursively(oldDir);
+                Log.i(TAG, "存储迁移完成：" + oldDir + " -> " + newDir + "，文件 " + stats[0] + "，字节 " + newBytes);
+                result.put("migrated", true);
+                result.put("files", stats[0]);
+                result.put("bytes", newBytes);
+                call.resolve(result);
+            } catch (Exception error) {
+                Log.e(TAG, "存储迁移失败，保留旧目录", error);
+                result.put("migrated", false);
+                result.put("reason", error.getMessage());
+                call.resolve(result);
+            }
+        });
+    }
+
+    private File resolveVfs(String path) throws IOException {
+        String clean = path == null ? "" : path.replace('\\', '/').trim();
+        while (clean.startsWith("/")) {
+            clean = clean.substring(1);
+        }
+        File root = storageDir(getContext());
+        File target = root;
+        for (String part : clean.split("/")) {
+            if (part.isEmpty() || part.equals(".")) {
+                continue;
+            }
+            if (part.equals("..")) {
+                throw new IOException("非法路径：" + path);
+            }
+            target = new File(target, part);
+        }
+        String rootPath = root.getCanonicalPath();
+        String targetPath = target.getCanonicalPath();
+        if (!targetPath.equals(rootPath) && !targetPath.startsWith(rootPath + File.separator)) {
+            throw new IOException("路径越界：" + path);
+        }
+        return target;
+    }
+
+    private static void deleteRecursively(File target) {
+        if (target == null || !target.exists()) {
+            return;
+        }
+        File[] children = target.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        if (!target.delete()) {
+            Log.w(TAG, "删除失败：" + target.getAbsolutePath());
+        }
+    }
+
+    private static void copyDirectoryContents(File source, File target, long[] stats) throws IOException {
+        File[] children = source.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            File destination = new File(target, child.getName());
+            if (child.isDirectory()) {
+                if (!destination.exists() && !destination.mkdirs()) {
+                    throw new IOException("无法创建目录：" + destination);
+                }
+                copyDirectoryContents(child, destination, stats);
+            } else {
+                try (InputStream input = new FileInputStream(child); OutputStream output = new FileOutputStream(destination)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, read);
+                    }
+                }
+                stats[0] += 1;
+                stats[1] += child.length();
+            }
+        }
+    }
+
+    private static long countBytes(File dir) {
+        long total = 0;
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                total += child.isDirectory() ? countBytes(child) : child.length();
+            }
+        }
+        return total;
     }
 
     private static File storageDir(Context context) {
@@ -497,24 +756,36 @@ public class Remember2Plugin extends Plugin {
 
     @PluginMethod
     public void saveFile(PluginCall call) {
-        String fileName = call.getString("fileName", "export.zip");
-        String base64 = call.getString("base64", "");
-        String mimeType = call.getString("mimeType", "application/zip");
+        final String fileName = call.getString("fileName", "export.zip");
+        final String base64 = call.getString("base64", "");
         if (base64 == null || base64.isEmpty()) {
             call.reject("缺少文件内容", "INVALID_ARGUMENT");
             return;
         }
-        pendingSaveBase64 = base64;
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType);
-        intent.putExtra(Intent.EXTRA_TITLE, fileName);
-        try {
-            startActivityForResult(call, intent, "saveFileResult");
-        } catch (ActivityNotFoundException error) {
-            pendingSaveBase64 = null;
-            call.reject("系统没有可用的文件保存器", "SAVE_UNAVAILABLE", error);
-        }
+        execute(() -> {
+            try {
+                // 导出包统一放到外部私有目录的 exports/ 下，文件管理器可直接看到。
+                File exports = new File(storageDir(getContext()), "exports");
+                if (!exports.exists() && !exports.mkdirs()) {
+                    throw new IOException("无法创建导出目录：" + exports.getAbsolutePath());
+                }
+                String safeName = (fileName == null || fileName.isEmpty() ? "export.zip" : fileName)
+                        .replaceAll("[\\\\/:*?\"<>|]", "_");
+                File file = new File(exports, safeName);
+                byte[] bytes = Base64.decode(base64, Base64.NO_WRAP);
+                try (OutputStream output = new FileOutputStream(file)) {
+                    output.write(bytes);
+                }
+                Log.i(TAG, "导出文件已保存：" + file.getAbsolutePath());
+                JSObject result = new JSObject();
+                result.put("path", file.getAbsolutePath());
+                result.put("size", file.length());
+                call.resolve(result);
+            } catch (Exception error) {
+                Log.e(TAG, "保存导出文件失败", error);
+                call.reject("保存导出文件失败：" + error.getMessage(), "SAVE_FAILED", error);
+            }
+        });
     }
 
     @ActivityCallback
