@@ -71,7 +71,7 @@ cd android
 ./gradlew.bat assembleRelease   # 发布包
 ```
 
-发布包使用 `android/keystore.properties` 中配置的本地签名证书（该文件不入库，字段示例见 [android/README.md](android/README.md)）。也可以直接用 GitHub Actions 的 Pages 工作流发布 Web 版（`.github/workflows/pages.yml`）。
+发布包使用 `android/keystore.properties` 中配置的本地签名证书（该文件不入库，字段示例见 [android/README.md](android/README.md)）。Web 版可直接用 GitHub Actions 的 Pages 工作流发布（`.github/workflows/static.yml`）。
 
 ## 依赖的上游项目与协议
 
