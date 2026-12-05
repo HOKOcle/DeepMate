@@ -109,7 +109,6 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
   return btoa(binary)
 }
 
-const bufferToBase64 = (buffer: ArrayBuffer): string => bytesToBase64(new Uint8Array(buffer))
 
 const base64ToBytes = (base64: string): Uint8Array<ArrayBuffer> => {
   const binary = atob(base64)
@@ -143,8 +142,28 @@ const nativeWriteText = async (path: string, text: string, append = false): Prom
 }
 
 const nativeWriteBlob = async (path: string, blob: Blob): Promise<void> => {
-  const buffer = await blob.arrayBuffer()
-  await callNative('vfsWrite', { path, base64: bufferToBase64(buffer) })
+  if (blob.size === 0) {
+    await nativeWriteText(path, '')
+    return
+  }
+  const reader = blob.stream().getReader()
+  let first = true
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      await callNative('vfsWrite', {
+        path,
+        base64: bytesToBase64(value),
+        append: !first,
+      })
+      first = false
+    }
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 const nativeStat = async (path: string): Promise<{ exists: boolean; kind: string; size: number }> => {
@@ -225,12 +244,12 @@ const migrateOpfsToNative = async (): Promise<boolean> => {
   logStorage('[storage] migrating OPFS to external storage:', files.length, 'files')
   let total = 0
   for (const file of files) {
-    const blob = await (await file.handle.getFile()).arrayBuffer()
-    total += blob.byteLength
-    await callNative('vfsWrite', { path: file.path, base64: bufferToBase64(blob) })
+    const blob = await file.handle.getFile()
+    total += blob.size
+    await nativeWriteBlob(file.path, blob)
     const stat = await nativeStat(file.path)
-    if (!stat.exists || stat.size !== blob.byteLength) {
-      throw new Error(`migration verify failed: ${file.path} (${stat.size}/${blob.byteLength})`)
+    if (!stat.exists || stat.size !== blob.size) {
+      throw new Error(`migration verify failed: ${file.path} (${stat.size}/${blob.size})`)
     }
   }
   await clearOpfs(opfsRoot)
