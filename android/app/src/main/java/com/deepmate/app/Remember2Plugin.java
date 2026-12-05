@@ -233,60 +233,64 @@ public class Remember2Plugin extends Plugin {
 
     @PluginMethod
     public void openStorageFolder(PluginCall call) {
-        execute(() -> {
-            String packageName = getContext().getPackageName();
-            String kind = call.getString("kind", "");
-            String relative = "";
-            if ("export".equals(kind) || "exports".equals(kind)) {
-                relative = "/exports";
-            } else if ("roles".equals(kind) || "cards".equals(kind) || "state".equals(kind)) {
-                relative = "/roles";
-            } else if ("chats".equals(kind) || "summaries".equals(kind)) {
-                relative = "/chats";
-            }
-            String documentId = "primary:Android/data/" + packageName + "/files/DeepMate" + relative;
-            boolean opened = false;
-            String mode = "none";
-            Uri uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", documentId);
-            try {
-                // 必须用系统 DocumentsProvider 的 authority，文件 App 才会认；
-                // 不能用自己的 FileProvider URI（startActivity 成功但文件 App 不处理）。
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.addCategory(Intent.CATEGORY_DEFAULT);
-                intent.setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                getContext().startActivity(intent);
-                opened = true;
-                mode = "documents-view";
-            } catch (RuntimeException error) {
-                Log.w(TAG, "文件 App 无法打开目录 URI：" + uri, error);
-            }
-            if (!opened) {
-                // 兜底：文件夹选择器（会显示「使用此文件夹」；部分 ROM 的 Android/data 需要用户在系统界面确认授权）
-                try {
-                    Intent tree = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                    tree.addCategory(Intent.CATEGORY_DEFAULT);
-                    tree.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                            | Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        tree.putExtra(DocumentsContract.EXTRA_INITIAL_URI, uri);
-                    }
-                    getContext().startActivity(tree);
-                    opened = true;
-                    mode = "document-tree";
-                } catch (RuntimeException error) {
-                    Log.w(TAG, "文件夹选择器也不可用", error);
-                }
-            }
-            JSObject result = new JSObject();
-            result.put("opened", opened);
-            result.put("mode", mode);
-            result.put("uri", uri.toString());
-            result.put("documentId", documentId);
-            call.resolve(result);
-        });
+        String packageName = getContext().getPackageName();
+        String kind = call.getString("kind", "");
+        String relative = "";
+        if ("export".equals(kind) || "exports".equals(kind)) {
+            relative = "/exports";
+        } else if ("roles".equals(kind) || "cards".equals(kind) || "state".equals(kind)) {
+            relative = "/roles";
+        } else if ("chats".equals(kind) || "summaries".equals(kind)) {
+            relative = "/chats";
+        }
+        Uri initialUri = DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:Android/data/" + packageName + "/files/DeepMate" + relative
+        );
+        // SAF 目录选择器：只由系统选择器响应，避免隐式 ACTION_VIEW 被 QQ 等应用抢走。
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(call, intent, "pickStorageDirResult");
+        } catch (ActivityNotFoundException error) {
+            call.reject("系统没有可用的文件夹选择器", "PICKER_UNAVAILABLE", error);
+        }
+    }
+
+    @ActivityCallback
+    private void pickStorageDirResult(PluginCall call, ActivityResult result) {
+        if (call == null) {
+            return;
+        }
+        Intent data = result.getData();
+        Uri uri = data == null ? null : data.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+            // 用户取消：选择器已经打开过，界面不再报错
+            JSObject cancelled = new JSObject();
+            cancelled.put("opened", true);
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
+            return;
+        }
+        try {
+            int flags = data.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            getContext().getContentResolver().takePersistableUriPermission(uri, flags);
+            getContext().getSharedPreferences("deepmate", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("storage_tree_uri", uri.toString())
+                    .apply();
+            Log.i(TAG, "存储目录授权成功：" + uri);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "takePersistableUriPermission 失败：" + uri, error);
+        }
+        JSObject saved = new JSObject();
+        saved.put("opened", true);
+        saved.put("uri", uri.toString());
+        call.resolve(saved);
     }
 
     private boolean tryViewDirectory(Uri uri, String mimeType) {
