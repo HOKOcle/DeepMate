@@ -239,8 +239,9 @@ const blobToBase64 = (blob: Blob): Promise<string> =>
   })
 
 /** 「打开文件夹」：跳到系统文件管理对应目录 */
-export const openStorageFolder = async (kind: string): Promise<void> => {
-  await callNative('openStorageFolder', { kind })
+export const openStorageFolder = async (kind: string): Promise<boolean> => {
+  const result = await callNative<{ opened?: boolean }>('openStorageFolder', { kind })
+  return result?.opened === true
 }
 
 /** 存储位置展示：原生给真实路径，Web 给 OPFS 说明 */

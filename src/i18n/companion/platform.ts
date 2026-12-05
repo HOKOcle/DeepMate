@@ -44,7 +44,7 @@ export const platformZh = {
   pfOpenFolder: '打开文件夹',
   pfOpenFolderFailed: '系统文件管理器无法打开该目录',
   pfStorageLocation: '存储位置',
-  pfStorageLocationDesc: 'DeepMate 的数据保存在本机应用私有目录',
+  pfStorageLocationDesc: 'DeepMate 的导出文件保存在应用外部私有目录（文件管理器可见）',
   pfStorageOpfsNote: 'Web 数据存于 WebView 的 OPFS，Android 侧只展示应用可见根目录',
 
   /* 录音 */
@@ -108,7 +108,7 @@ export const platformEn = {
   pfOpenFolder: 'Open folder',
   pfOpenFolderFailed: 'The system file manager cannot open this folder',
   pfStorageLocation: 'Storage location',
-  pfStorageLocationDesc: 'DeepMate data is stored in the app-private directory on this device',
+  pfStorageLocationDesc: 'DeepMate exports live in the app external files directory (visible in file managers)',
   pfStorageOpfsNote: 'Web data lives in the WebView OPFS; Android only exposes the app-visible root',
 
   pfMicPermissionDenied: 'Microphone permission denied; voice input unavailable',

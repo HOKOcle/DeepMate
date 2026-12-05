@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.database.Cursor;
 import android.provider.MediaStore;
+import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
@@ -220,31 +221,78 @@ public class Remember2Plugin extends Plugin {
         File dir = storageDir(getContext());
         JSObject result = new JSObject();
         result.put("path", dir.getAbsolutePath());
-        // Web 层 OPFS 实际落在 WebView 私有目录，Android 端只暴露应用可见根目录
+        // 外部私有目录（/storage/emulated/0/Android/data/<包名>/files/DeepMate）：
+        // 不需要额外权限，系统文件管理器里可见，用户可以直接复制/查看导出文件。
         result.put("exists", dir.exists());
+        result.put("external", isExternalStorage(dir));
         call.resolve(result);
     }
 
     @PluginMethod
     public void openStorageFolder(PluginCall call) {
         File dir = storageDir(getContext());
+        String authority = getContext().getPackageName() + ".fileprovider";
+        String packageName = getContext().getPackageName();
         boolean opened = false;
+        String mode = "none";
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(Uri.fromFile(dir), "resource/folder");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            getContext().startActivity(intent);
-            opened = true;
-        } catch (RuntimeException notSupported) {
-            // Android 7+ file:// 会被 StrictMode 拦下，且很多 ROM 没有注册 folder 类型
-            Log.w(TAG, "系统文件管理器无法直接打开目录", notSupported);
+            Uri uri = FileProvider.getUriForFile(getContext(), authority, dir);
+            // 1) 文档目录类型：DocumentsUI / 大多数系统文件管理器可处理
+            opened = tryViewDirectory(uri, "vnd.android.document/directory");
+            mode = opened ? "document-directory" : mode;
+            // 2) 部分 ROM 只认 resource/folder
+            if (!opened) {
+                opened = tryViewDirectory(uri, "resource/folder");
+                mode = opened ? "resource-folder" : mode;
+            }
+            // 3) 不指定 MIME，让文件管理器自行识别 directory URI
+            if (!opened) {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setData(uri);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getContext().startActivity(intent);
+                opened = true;
+                mode = "uri-view";
+            }
+            // 4) 兜底：用 DocumentsUI 的 externalstorage 文档 URI 定位到该目录
+            if (!opened) {
+                Uri documentUri = DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents",
+                        "primary:Android/data/" + packageName + "/files/DeepMate"
+                );
+                opened = tryViewDirectory(documentUri, "vnd.android.document/directory");
+                mode = opened ? "documents-ui" : mode;
+            }
+        } catch (RuntimeException error) {
+            Log.w(TAG, "打开存储目录失败", error);
         }
         if (!opened) {
+            // 最后的兜底保持原有行为：打开应用详情，用户可手动去「存储」里查看
             opened = openAppDetailsSettings();
+            mode = opened ? "app-details" : "none";
         }
         JSObject result = new JSObject();
         result.put("opened", opened);
+        result.put("mode", mode);
+        result.put("path", dir.getAbsolutePath());
         call.resolve(result);
+    }
+
+    private boolean tryViewDirectory(Uri uri, String mimeType) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, mimeType);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContext().startActivity(intent);
+            return true;
+        } catch (RuntimeException notSupported) {
+            Log.w(TAG, "文件管理器不支持目录类型：" + mimeType, notSupported);
+            return false;
+        }
+    }
+
+    private static boolean isExternalStorage(File dir) {
+        return dir.getAbsolutePath().startsWith("/storage/");
     }
 
     private boolean openAppDetailsSettings() {
@@ -261,7 +309,14 @@ public class Remember2Plugin extends Plugin {
     }
 
     private static File storageDir(Context context) {
-        File dir = new File(context.getFilesDir(), "DeepMate");
+        // 外部私有目录：/storage/emulated/0/Android/data/<pkg>/files/DeepMate
+        // 不需要申请存储权限，系统文件管理器可直接查看（Web OPFS 另在 WebView 私有目录）。
+        File base = context.getExternalFilesDir(null);
+        if (base == null) {
+            // 极少数没有外部存储的设备退回内部私有目录，保证功能可用
+            base = context.getFilesDir();
+        }
+        File dir = new File(base, "DeepMate");
         if (!dir.exists() && !dir.mkdirs()) {
             Log.w(TAG, "创建应用存储目录失败：" + dir.getAbsolutePath());
         }

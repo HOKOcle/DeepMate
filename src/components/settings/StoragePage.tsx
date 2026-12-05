@@ -130,7 +130,10 @@ export const StoragePage = ({ onBack }: { onBack: () => void }) => {
       return
     }
     try {
-      await openStorageFolder(kind)
+      const opened = await openStorageFolder(kind)
+      if (!opened) {
+        showToast({ key: 'stStorageNoFileManager', type: 'error' })
+      }
     } catch (error) {
       showToast({
         key: 'stStorageOpenFailed',

@@ -113,7 +113,10 @@ export const DataPage = ({
 
   const openFolder = async () => {
     try {
-      await openStorageFolder('export')
+      const opened = await openStorageFolder('export')
+      if (!opened) {
+        showToast({ key: 'stStorageNoFileManager', type: 'error' })
+      }
     } catch {
       showToast({ key: 'stStorageOpenFailed', params: { message: t('stUnknown') }, type: 'error' })
     }
