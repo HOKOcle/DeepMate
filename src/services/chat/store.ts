@@ -43,7 +43,7 @@ import type {
 import { buildCompanionPrompt, type CompanionTurn } from '../context/build.js'
 import { onCardsUsed, onRoundForgotten, onRoundRestored, onTurnFinished } from '../companion/hooks.js'
 import { clearCardSource, createCard } from '../memory/cards.js'
-import { searchRawByKeyword } from '../search/rawSearch.js'
+import { searchRawByKeyword, searchRawMessages } from '../search/rawSearch.js'
 import { activeRoleId, getRole } from '../roles/roles.js'
 import type { CardType } from '../companion/types.js'
 
@@ -1222,7 +1222,13 @@ const streamReply = async (
           // 模型要求追加原文检索：跑一次本地检索，带着结果再请求一次（最多两次）
           if (toolCall && toolCall.name === 'search_history' && role && toolRounds < 2) {
             const keyword = parseToolKeyword(toolCall.json)
-            const excerpts = keyword ? await searchRawByKeyword(role.id, keyword) : []
+            // 关闭会话记忆互通时，模型追加检索也只能看到当前会话的原文
+            const shared = useSettings.getState().memorySharedAcrossChats !== false
+            const excerpts = keyword
+              ? shared
+                ? await searchRawByKeyword(role.id, keyword)
+                : (await searchRawMessages(role.id, keyword, sessionId)).excerpts
+              : []
             messages = [
               ...messages,
               {
