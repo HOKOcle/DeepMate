@@ -1,6 +1,6 @@
 {
   "name": "deepmate",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "DeepMate：情感陪伴型聊天应用（角色卡、记忆、心情与主动开口）。",
   "license": "MIT",
   "private": true,

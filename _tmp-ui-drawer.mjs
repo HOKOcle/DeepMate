@@ -189,6 +189,33 @@ const main = async () => {
     )
     console.log('home:', JSON.stringify(home))
 
+    const drawerState = () => evaluate(`({ progress: document.querySelector('#root > div').style.getPropertyValue('--drawer-progress'), open: Boolean(document.querySelector('[class*="mobileSider"] [class*="open"], [class*="sider"][class*="open"]')) })`)
+    // 左滑不应打开（chat page）
+    await touch('touchStart', [[300, 430]])
+    for (const x of [260, 220, 180, 140, 100]) { await sleep(16); await touch('touchMove', [[x, 430]]) }
+    await touch('touchEnd', [])
+    await sleep(400)
+    const afterLeft = await drawerState()
+    // 右滑打开
+    await touch('touchStart', [[100, 430]])
+    for (const x of [140, 180, 220, 260, 300]) { await sleep(16); await touch('touchMove', [[x, 430]]) }
+    await touch('touchEnd', [])
+    await sleep(500)
+    const afterRight = await drawerState()
+    // 侧边栏右滑不应关闭
+    await touch('touchStart', [[200, 430]])
+    for (const x of [240, 280, 320]) { await sleep(16); await touch('touchMove', [[x, 430]]) }
+    await touch('touchEnd', [])
+    await sleep(500)
+    const afterRightOpen = await drawerState()
+    // 侧边栏左滑关闭
+    await touch('touchStart', [[320, 430]])
+    for (const x of [280, 240, 200, 160, 120]) { await sleep(16); await touch('touchMove', [[x, 430]]) }
+    await touch('touchEnd', [])
+    await sleep(500)
+    const afterLeftOpen = await drawerState()
+    console.log('drawer after left(chat):', JSON.stringify(afterLeft), 'after right(chat):', JSON.stringify(afterRight), 'after right(open):', JSON.stringify(afterRightOpen), 'after left(open):', JSON.stringify(afterLeftOpen))
+    await shot('r8-drawer-gesture')
     // 2) 加号附件面板
     const plusOpened = await clickByLabel('添加附件')
     await sleep(500)
@@ -287,52 +314,6 @@ const main = async () => {
     }
 
     // 5) 打开设置：密度
-    // new chat with a different role
-    const before = await evaluate(`document.body.innerText.includes('看看这张图')`)
-    await clickByLabel('开启新对话')
-    await sleep(600)
-    await clickByText('新建角色')
-    await sleep(700)
-    const editorOpened = await evaluate(`document.body.innerText.includes('新建角色')`)
-    await evaluate(`(() => {
-      const inputs = Array.from(document.querySelectorAll('input'))
-      const name = inputs.find((el) => (el.placeholder || '').includes('小满') || (el.placeholder || '').includes('名字') || (el.placeholder || '').includes('角色'))
-      const target = name || inputs[0]
-      if (!target) return false
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(target, '角色B')
-      target.dispatchEvent(new Event('input', { bubbles: true }))
-      return true
-    })()`)
-    await sleep(200)
-    await clickByText('保存')
-    await sleep(900)
-    const afterSave = await evaluate(`document.body.innerText.includes('选择角色')`)
-    await clickByText('角色B')
-    await sleep(200)
-    await clickByText('开始')
-    await sleep(800)
-    const welcome = await evaluate(`({ hasTextarea: Boolean(document.querySelector('textarea')), hasOld: document.body.innerText.includes('看看这张图') })`)
-    await evaluate(`(() => { const t = document.querySelector('textarea'); if (!t) return false; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, '角色B新会话'); t.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
-    await sleep(200)
-    await clickByLabel('发送')
-    await sleep(2500)
-    const chats = await evaluate(`(async () => {
-      const root = await navigator.storage.getDirectory()
-      const chatsDir = await root.getDirectoryHandle('chats')
-      const out = []
-      for await (const [name, handle] of chatsDir.entries()) {
-        if (handle.kind !== 'directory') continue
-        let chat = ''
-        let messages = ''
-        try { chat = await (await (await handle.getFileHandle('chat.json')).getFile()).text() } catch {}
-        try { messages = await (await (await handle.getFileHandle('messages.json')).getFile()).text() } catch {}
-        out.push({ name, roleId: (() => { try { return JSON.parse(chat).roleId } catch { return null } })(), hasOld: messages.includes('看看这张图'), hasNew: messages.includes('角色B新会话') })
-      }
-      return out
-    })()`)
-    console.log('before:', before, 'editor:', editorOpened, 'rolePage after save:', afterSave, 'welcome:', JSON.stringify(welcome))
-    console.log('chats:', JSON.stringify(chats))
-    await shot('r8-new-chat-role')
     await clickByLabel('设置')
     await sleep(700)
     await shot('r8-settings')

@@ -3,7 +3,7 @@
  * 不用路由库，也不依赖 history / hash，Android 容器内 file:// 与 https:// 都能用。
  */
 import { create } from 'zustand'
-import { abortAllStreams, newChat } from '../services/chat/store.js'
+import { abortAllStreams, newChat, useChatStore } from '../services/chat/store.js'
 
 export type SettingsSection =
   | 'general'
@@ -83,6 +83,8 @@ export const finishRoleSelection = () => {
   // 切角色时停掉所有旧会话的流，避免旧请求把发送状态拖住
   abortAllStreams()
   newChat()
+  // 兜底清掉可能还没走完 finally 的 streaming/importing 锁，保证新会话立刻能发
+  useChatStore.setState({ streaming: {}, importingHistory: false })
   useUiStore.setState({ requireRole: false, pendingNewChat: false, stack: [{ name: 'chat' }] })
 }
 

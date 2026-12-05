@@ -279,12 +279,14 @@ export const App = () => {
     let startX = 0
     let startY = 0
     let lastEndX = 0
-    let startTime = 0
     let mode: 'open' | 'close' = 'open'
-    let lastProgress = 0
     let lastTouchAt = 0
 
     const drawerWidth = () => Math.min(window.innerWidth * 0.86, 340)
+    /** 与 Android 系统边缘返回手势保持距离：左边缘起手不接管 */
+    const EDGE_GUARD = 24
+    /** 松手切换阈值：超过屏幕宽度 20% 才算，防误触 */
+    const SWITCH_RATIO = 0.2
     const openedNow = () => useMobileSider.getState().open
     const swallowNextClick = () => {
       const swallow = (event: Event) => {
@@ -297,19 +299,23 @@ export const App = () => {
     const point = (x: number, y: number) => {
       const opened = openedNow()
       const onChat = page.name === 'chat'
-      const fromEdge = x <= 28
-      // 抽屉关闭时：聊天页任意位置可拉出（含已有对话）；其它页只允许左边缘
-      if (!opened && !onChat && !fromEdge) {
+      // 左侧边缘留给 Android 系统返回手势，避免两者抢手势
+      if (x <= EDGE_GUARD) {
+        return false
+      }
+      if (opened) {
+        mode = 'close'
+      } else if (onChat) {
+        mode = 'open'
+      } else {
+        // 其它页面不响应滑动，保留顶部按钮入口
         return false
       }
       startX = x
       startY = y
       lastEndX = x
-      startTime = performance.now()
       tracking = true
       horizontal = false
-      mode = opened ? 'close' : 'open'
-      lastProgress = opened ? 1 : 0
       return true
     }
     const moveTo = (x: number, y: number, prevent: () => void) => {
@@ -332,16 +338,22 @@ export const App = () => {
       lastEndX = x
       const width = drawerWidth()
       let raw: number
-      if (mode === 'close') {
-        raw = 1 - dx / width
-      } else if (dx >= 0) {
-        // 从左边缘右滑；聊天页非边缘右滑也允许（不抢系统返回时优先左滑）
-        raw = startX <= 28 ? dx / width : 0
+      if (mode === 'open') {
+        // 会话页只认向右滑；向左滑直接放弃，交给页面/系统处理
+        if (dx <= 0) {
+          tracking = false
+          return
+        }
+        raw = dx / width
       } else {
-        raw = -dx / width
+        // 侧边栏只认向左滑关闭；向右滑放弃
+        if (dx >= 0) {
+          tracking = false
+          return
+        }
+        raw = 1 + dx / width
       }
-      lastProgress = Math.min(1, Math.max(0, raw))
-      dragDrawer(lastProgress)
+      dragDrawer(Math.min(1, Math.max(0, raw)))
       prevent()
     }
     const finish = () => {
@@ -355,13 +367,10 @@ export const App = () => {
       }
       swallowNextClick()
       const dx = lastEndX - startX
-      const elapsed = Math.max(1, performance.now() - startTime)
-      const velocity = dx / elapsed
-      const speed = Math.abs(velocity)
+      const threshold = window.innerWidth * SWITCH_RATIO
       const opening = mode === 'open'
-      const targetOpen = opening
-        ? lastProgress >= 0.32 || speed > 0.45
-        : lastProgress >= 0.5 && !(velocity > 0.4)
+      // 只按滑动距离判断，不再依赖速度；不到阈值就弹回原位
+      const targetOpen = opening ? dx >= threshold : -dx < threshold
       if (targetOpen !== openedNow()) {
         if (targetOpen) {
           openMobileSider()
@@ -382,7 +391,9 @@ export const App = () => {
     const isInteractive = (target: EventTarget | null) =>
       target instanceof Element &&
       Boolean(
-        target.closest('input, textarea, select, [contenteditable="true"], [data-no-drawer-gesture]')
+        target.closest(
+          'input, textarea, select, button, a, [role="button"], [role="switch"], [contenteditable="true"], [data-no-drawer-gesture]'
+        )
       )
 
     // ---- touch ----
@@ -392,7 +403,8 @@ export const App = () => {
         return
       }
       lastTouchAt = performance.now()
-      if (isInteractive(event.target)) {
+      // 侧边栏打开时允许从任意位置左滑关闭（侧边栏里大多是按钮）
+      if (!openedNow() && isInteractive(event.target)) {
         return
       }
       point(touch.clientX, touch.clientY)
@@ -414,7 +426,7 @@ export const App = () => {
       if (performance.now() - lastTouchAt < 1000) {
         return
       }
-      if (isInteractive(event.target)) {
+      if (!openedNow() && isInteractive(event.target)) {
         return
       }
       point(event.clientX, event.clientY)
