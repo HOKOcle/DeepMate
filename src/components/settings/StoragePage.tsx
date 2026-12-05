@@ -1,17 +1,20 @@
 /**
  * 设置 → 数据 → 存储位置（规格 §11.6）：
  * 顶部根路径（长路径中间省略，点击展开全文，右侧复制），
- * 下面逐行列出人设 / 记忆卡 / 聊天 / 摘要 / 状态的目录并「打开」。
+ * 下面逐行列出人设 / 记忆卡 / 聊天 / 摘要 / 状态的目录与占用大小。
+ * Android 11+ 不允许其它应用浏览 App 私有目录，所以不再提供「打开」入口；
  * 这里只做查看，不放任何单击即执行的破坏性操作。
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { isNative, openStorageFolder, storageLocation } from '../../services/platform/index.js'
+import { storageLocation } from '../../services/platform/index.js'
 import { dataVersion } from '../../services/storage/records.js'
 import {
   describeVfsRoot,
   isFileSystemAvailable,
+  listVfs,
   measureVfsTree,
+  openVfsFile,
 } from '../../services/storage/vfs.js'
 import { copyText } from '../../utils/clipboard.js'
 import { Button } from '../base/Button.js'
@@ -27,8 +30,16 @@ import {
 import { IconFolder20 } from './SettingsIcons.js'
 import styles from './Settings.module.css'
 
-/** 目录打开类型：与 platform.openStorageFolder(kind) 的 kind 对应 */
-type StorageRow = { kind: string; label: string; path: string; dir: 'roles' | 'chats' }
+type StorageRow = { kind: 'roles' | 'cards' | 'chats' | 'summaries' | 'state'; label: string; path: string }
+
+type StorageSizes = {
+  roles: number
+  cards: number
+  chats: number
+  summaries: number
+  state: number
+  total: number
+}
 
 const COLLAPSE_LIMIT = 46
 const HEAD_KEEP = 24
@@ -42,11 +53,34 @@ const middleEllipsis = (path: string): string => {
   return `${path.slice(0, HEAD_KEEP)}…${path.slice(-TAIL_KEEP)}`
 }
 
+const fileBytes = async (path: string): Promise<number> => {
+  const file = await openVfsFile(path)
+  return file?.size ?? 0
+}
+
+/** 人设/记忆卡/状态：逐角色目录取对应文件大小；聊天/摘要：逐会话目录统计 */
+const measureSizes = async (): Promise<StorageSizes> => {
+  const sizes: StorageSizes = { roles: 0, cards: 0, chats: 0, summaries: 0, state: 0, total: 0 }
+  const roleDirs = (await listVfs('roles')).filter((entry) => entry.kind === 'directory')
+  for (const role of roleDirs) {
+    sizes.roles += await fileBytes(`${role.path}/role.json`)
+    sizes.cards += await fileBytes(`${role.path}/cards.json`)
+    sizes.state += await fileBytes(`${role.path}/state.json`)
+  }
+  const chatDirs = (await listVfs('chats')).filter((entry) => entry.kind === 'directory')
+  for (const chat of chatDirs) {
+    sizes.chats += (await measureVfsTree(chat.path)).bytes
+    sizes.summaries += (await measureVfsTree(`${chat.path}/summaries`)).bytes
+  }
+  sizes.total = (await measureVfsTree('')).bytes
+  return sizes
+}
+
 export const StoragePage = ({ onBack }: { onBack: () => void }) => {
   const t = useTranslate()
   const [root, setRoot] = useState(() => describeVfsRoot())
   const [expanded, setExpanded] = useState(false)
-  const [sizes, setSizes] = useState<Record<string, string>>({})
+  const [sizes, setSizes] = useState<StorageSizes | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -62,27 +96,15 @@ export const StoragePage = ({ onBack }: { onBack: () => void }) => {
     }
   }, [])
 
-  // 目录占用只读统计一次；人设/记忆卡/状态同属 roles，聊天/摘要同属 chats
   useEffect(() => {
     let cancelled = false
-    const measure = async () => {
-      const result: Record<string, string> = {}
-      for (const directory of ['roles', 'chats'] as const) {
-        try {
-          const { bytes } = await measureVfsTree(directory)
-          if (!cancelled) {
-            const size = formatBytes(bytes)
-            result[directory] = size
-          }
-        } catch {
-          // 读取失败不展示占用
+    void measureSizes()
+      .then((result) => {
+        if (!cancelled) {
+          setSizes(result)
         }
-      }
-      if (!cancelled) {
-        setSizes(result)
-      }
-    }
-    void measure()
+      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
@@ -90,31 +112,11 @@ export const StoragePage = ({ onBack }: { onBack: () => void }) => {
 
   const rows = useMemo<StorageRow[]>(
     () => [
-      {
-        kind: 'roles',
-        label: t('stStoragePersona'),
-        path: 'roles/{roleId}/role.json',
-        dir: 'roles',
-      },
-      {
-        kind: 'cards',
-        label: t('stStorageCards'),
-        path: 'roles/{roleId}/cards.json',
-        dir: 'roles',
-      },
-      { kind: 'chats', label: t('stStorageChats'), path: 'chats/{chatId}/', dir: 'chats' },
-      {
-        kind: 'summaries',
-        label: t('stStorageSummaries'),
-        path: 'chats/{chatId}/summaries/',
-        dir: 'chats',
-      },
-      {
-        kind: 'state',
-        label: t('stStorageState'),
-        path: 'roles/{roleId}/state.json',
-        dir: 'roles',
-      },
+      { kind: 'roles', label: t('stStoragePersona'), path: 'roles/{roleId}/role.json' },
+      { kind: 'cards', label: t('stStorageCards'), path: 'roles/{roleId}/cards.json' },
+      { kind: 'chats', label: t('stStorageChats'), path: 'chats/{chatId}/' },
+      { kind: 'summaries', label: t('stStorageSummaries'), path: 'chats/{chatId}/summaries/' },
+      { kind: 'state', label: t('stStorageState'), path: 'roles/{roleId}/state.json' },
     ],
     [t]
   )
@@ -124,24 +126,7 @@ export const StoragePage = ({ onBack }: { onBack: () => void }) => {
     showToast(copied ? { key: 'stCopied' } : { key: 'stCopyFailed', type: 'error' })
   }
 
-  const openFolder = async (kind: string) => {
-    if (!isNative()) {
-      showToast({ key: 'stNotSupported' })
-      return
-    }
-    try {
-      const opened = await openStorageFolder(kind)
-      if (!opened) {
-        showToast({ key: 'stStorageNoFileManager', type: 'error' })
-      }
-    } catch (error) {
-      showToast({
-        key: 'stStorageOpenFailed',
-        params: { message: error instanceof Error ? error.message : t('stUnknown') },
-        type: 'error',
-      })
-    }
-  }
+  const sizeOf = (kind: StorageRow['kind']): string => formatBytes(sizes?.[kind] ?? 0)
 
   return (
     <SettingsSubPage title={t('stStorageTitle')} onBack={onBack}>
@@ -185,19 +170,14 @@ export const StoragePage = ({ onBack }: { onBack: () => void }) => {
             key={row.kind}
             icon={<IconFolder20 />}
             label={row.label}
-            description={sizes[row.dir] ? `${row.path} · ${sizes[row.dir]}` : row.path}
-            action={
-              <Button
-                variant="outlined"
-                size="m"
-                className={styles.cellButton}
-                onClick={() => void openFolder(row.kind)}
-              >
-                {t('stOpen')}
-              </Button>
-            }
+            description={row.path}
+            action={<span className={styles.storageSize}>{sizeOf(row.kind)}</span>}
           />
         ))}
+        <SettingCell
+          label={t('stStorageTotal')}
+          action={<span className={styles.storageSize}>{formatBytes(sizes?.total ?? 0)}</span>}
+        />
         <SettingCell label={t('stStorageVersion')} description={String(dataVersion)} />
       </SettingsGroup>
 

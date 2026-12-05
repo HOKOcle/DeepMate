@@ -10,6 +10,7 @@ import { exportAll } from '../../services/archive/export.js'
 import { packageVolumeCount } from '../../services/archive/import.js'
 import { isNative, openStorageFolder } from '../../services/platform/index.js'
 import { showToast } from '../base/toastState.js'
+import { copyText } from '../../utils/clipboard.js'
 import { Button } from '../base/Button.js'
 import { IconLoadingOutline16 } from '../base/icons.js'
 import { HistoryExtractDialog } from './HistoryExtractDialog.js'
@@ -73,8 +74,20 @@ export const DataPage = ({
     try {
       const result = await exportAll()
       const volumes = volumeCountOf(result.name)
-      setExportInfo({ path: result.path ?? result.name, volumes })
-      showToast({ key: 'stDataExportDone', params: { name: result.name } })
+      const exportPath = result.path ?? result.name
+      setExportInfo({ path: exportPath, volumes })
+      showToast({
+        key: 'stDataExportDone',
+        params: { path: exportPath },
+        action: {
+          key: 'stCopyPath',
+          onClick: () => {
+            void copyText(exportPath).then((copied) => {
+              showToast(copied ? { key: 'stCopied' } : { key: 'stCopyFailed', type: 'error' })
+            })
+          },
+        },
+      })
     } catch (error) {
       setExportStatus({
         key: 'stDataExportFailed',

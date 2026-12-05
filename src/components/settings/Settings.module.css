@@ -452,6 +452,14 @@
   flex-shrink: 0;
 }
 
+/* 存储位置行的占用大小（右对齐、灰色小字） */
+.storageSize {
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* ---------------- 卡片内的自定义块 ---------------- */
 
 .groupBlock {

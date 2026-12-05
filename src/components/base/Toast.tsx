@@ -32,6 +32,17 @@ export const Toast = () => {
             {t(message.link.key)}
           </a>
         ) : null}
+        {message.action ? (
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => {
+              message.action?.onClick()
+            }}
+          >
+            {t(message.action.key)}
+          </button>
+        ) : null}
       </span>
     </div>
   )
