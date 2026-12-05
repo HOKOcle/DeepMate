@@ -22,8 +22,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      # 注意：本仓库是 SHA-256 对象格式，actions/checkout@v4 不支持，必须用较新版本
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # 先装 pnpm，再让 setup-node 的 cache: pnpm 能读到 pnpm store
       - name: Install pnpm
