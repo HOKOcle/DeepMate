@@ -188,11 +188,13 @@ export const MemoryPage = () => {
   const visibleCards = useMemo(
     () =>
       memoryShared
-        ? cards
+        ? cards.filter((card) => card.roleId === roleId)
         : cards.filter(
-            (card) => card.sourceChatId === null || card.sourceChatId === activeChatId
+            (card) =>
+              card.roleId === roleId &&
+              (card.sourceChatId === null || card.sourceChatId === activeChatId)
           ),
-    [cards, memoryShared, activeChatId]
+    [cards, memoryShared, activeChatId, roleId]
   )
   const { sections, inactive } = useMemo(() => groupCards(visibleCards), [visibleCards])
 

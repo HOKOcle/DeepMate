@@ -4,6 +4,7 @@
  * 落盘：roles/{roleId}/role.json；头像原件 roles/{roleId}/avatar。
  */
 import { create } from 'zustand'
+import { useCards } from '../memory/cards.js'
 import { createId } from '../../utils/id.js'
 import { CARD_TYPES, type Role } from '../companion/types.js'
 import { avatarPath, roleDir, rolePath, rolesRoot } from '../storage/paths.js'
@@ -126,6 +127,8 @@ export const activeRoleId = (): string | null => get().activeRoleId
 
 export const setActiveRole = (id: string) => {
   if (get().roles.some((role) => role.id === id)) {
+    // 不同角色的记忆卡必须完全隔离：切换时先清掉上一角色的内存缓存
+    useCards.setState({ roleId: null, cards: [], ready: false })
     set({ activeRoleId: id })
   }
 }

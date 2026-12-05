@@ -245,10 +245,12 @@ export const retrieveMemory = async (
   // 读取维度判断只需要数据，不驱动界面状态：用 readCards 避免换掉 useCards 的数组引用
   const allCards = await readCards(role.id).catch(() => [] as MemoryCard[])
   const shared = useSettings.getState().memorySharedAcrossChats !== false
+  // 防御：即使读到别的角色的文件，也不允许跨角色使用
+  const roleCards = allCards.filter((card) => card.roleId === role.id)
   // 关闭互通：只保留本会话提取的卡；sourceChatId 为空的旧卡/手动卡视为公共卡，两种模式都可见
   const cards = shared
-    ? allCards
-    : allCards.filter((card) => card.sourceChatId === null || card.sourceChatId === chatId)
+    ? roleCards
+    : roleCards.filter((card) => card.sourceChatId === null || card.sourceChatId === chatId)
   const judged = await judgeDimensions(question, signal)
   const dimensions = judged ?? [FALLBACK_DIMENSION]
   const picked = collectCards(cards, dimensions, question, historyLines)

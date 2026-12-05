@@ -112,7 +112,9 @@ export const MemorySettingsPage = ({ onBack }: { onBack: () => void }) => {
         const empty = Object.fromEntries(
           CARD_TYPES.map((type) => [type, { total: 0, enabled: 0 }])
         ) as Record<CardType, { total: number; enabled: number }>
-        const saved = file?.cards ?? []
+        const saved = (file?.cards ?? []).filter(
+          (card) => !role || !card.roleId || card.roleId === role.id
+        )
         const visible = memoryShared
           ? saved
           : saved.filter(
